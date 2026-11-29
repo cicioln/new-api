@@ -15,6 +15,10 @@ func TestRewriteModelFields(t *testing.T) {
 	same := `{"model":"deepseek-v4.1-flash-1017"}`
 	assert.Equal(t, same, rewriteModelFields(same, "deepseek-v4.1-flash-1017"))
 	assert.Equal(t, "[DONE]", rewriteModelFields("[DONE]", "m"))
+
+	gemini := `{"candidates":[],"modelVersion":"gemini-2.5-pro-preview-06-05"}`
+	assert.Equal(t, `{"candidates":[],"modelVersion":"gemini-pro"}`, RewriteModelFields(gemini, "gemini-pro"))
+	assert.Equal(t, gemini, RewriteModelFields(gemini, ""), "no requested model leaves payload unchanged")
 }
 
 func TestShouldCopyUpstreamHeaderAllowlist(t *testing.T) {

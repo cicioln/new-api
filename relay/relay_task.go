@@ -511,10 +511,17 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 		return
 	}
 
-	// 通用 TaskDto 格式
+	// 通用 TaskDto 格式。API 调用者只能看到自己请求的模型名。
+	taskDto := TaskModel2Dto(originTask)
+	props := originTask.Properties
+	props.UpstreamModelName = ""
+	taskDto.Properties = props
+	if len(taskDto.Data) > 0 {
+		taskDto.Data = []byte(service.RewriteModelFields(string(taskDto.Data), originTask.Properties.OriginModelName))
+	}
 	respBody, err = common.Marshal(dto.TaskResponse[any]{
 		Code: "success",
-		Data: TaskModel2Dto(originTask),
+		Data: taskDto,
 	})
 	if err != nil {
 		taskResp = service.TaskErrorWrapper(err, "marshal_response_failed", http.StatusInternalServerError)

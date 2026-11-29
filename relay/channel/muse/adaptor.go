@@ -153,7 +153,7 @@ func (a *Adaptor) chat(c *gin.Context, info *relaycommon.RelayInfo) (any, *types
 		if err != nil {
 			return nil, types.NewErrorWithStatusCode(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
 		}
-		c.Data(http.StatusOK, "application/json", body)
+		c.Data(http.StatusOK, "application/json", service.RewriteResponseModelBytes(c, nil, body))
 		return usage, nil
 	}
 
@@ -388,7 +388,7 @@ func (a *Adaptor) generateImages(c *gin.Context, info *relaycommon.RelayInfo) (a
 	if err != nil {
 		return nil, types.NewErrorWithStatusCode(err, types.ErrorCodeBadResponseBody, http.StatusInternalServerError, types.ErrOptionWithSkipRetry())
 	}
-	c.Data(http.StatusOK, "application/json", body)
+	c.Data(http.StatusOK, "application/json", service.RewriteResponseModelBytes(c, nil, body))
 	return &dto.Usage{}, nil
 }
 
