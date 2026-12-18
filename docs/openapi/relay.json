@@ -61,6 +61,9 @@
       "name": "Realtime"
     },
     {
+      "name": "用量与账单"
+    },
+    {
       "name": "未实现"
     },
     {
@@ -642,6 +645,9 @@
                       "description": "额外元数据",
                       "additionalProperties": true,
                       "properties": {}
+                    },
+                    "billing": {
+                      "$ref": "#/components/schemas/TaskBilling"
                     }
                   },
                   "required": [
@@ -735,6 +741,9 @@
                     },
                     "seconds": {
                       "type": "string"
+                    },
+                    "billing": {
+                      "$ref": "#/components/schemas/TaskBilling"
                     }
                   },
                   "required": [
@@ -2289,6 +2298,449 @@
         "responses": {
           "501": {
             "description": "未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/usage/summary": {
+      "get": {
+        "summary": "用量汇总",
+        "deprecated": false,
+        "description": "汇总当前令牌（或整个账号）在 [start_time, end_time) 内的扣费、退款和错误次数，可按模型、按天分组。\n\n- quota 为内部额度单位的准确值；cost = quota ÷ quota_per_unit × exchange_rate，单位为 currency，保留 6 位小数\n- data_complete 为 false 时，start_time 早于 data_available_from 或站点未开启消费记录，统计可能少于实际消费\n- 已过期或额度用完的令牌仍可查询，已禁用的不行\n",
+        "operationId": "getUsageSummary",
+        "tags": [
+          "用量与账单"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "in": "query",
+            "description": "开始时间（包含）。Unix 秒或 RFC 3339，如 `2026-12-01T00:00:00+08:00`（URL 中 `+` 写成 `%2B`）。不接受毫秒时间戳",
+            "required": true,
+            "example": "2026-12-01T00:00:00+08:00",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_time",
+            "in": "query",
+            "description": "结束时间（不包含），格式同 start_time。必须晚于 start_time，区间最长 92 天",
+            "required": true,
+            "example": "2026-12-08T00:00:00+08:00",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`token` 只查当前令牌；`account` 查账号下全部令牌，需要令牌开启「允许查询账户用量」，否则返回 403",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "token",
+                "account"
+              ],
+              "default": "token"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "按模型名精确过滤。可传多个值：逗号分隔（`model=a,b`）或重复传参（`model=a&model=b`），最多 50 个，命中任一即计入",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "maxItems": 50
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "按分组过滤，多值写法同 model",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxItems": 50
+            }
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "description": "分组方式",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "model",
+                "day",
+                "model,day"
+              ],
+              "default": "none"
+            }
+          },
+          {
+            "name": "utc_offset",
+            "in": "query",
+            "description": "按天分组时的时区，范围 -12:00 到 +14:00。URL 中 `+` 写成 `%2B`",
+            "required": false,
+            "example": "+08:00",
+            "schema": {
+              "type": "string",
+              "default": "+08:00"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSummaryResponse"
+                },
+                "example": {
+                  "object": "usage.summary",
+                  "scope": "token",
+                  "token_name": "prod-key",
+                  "start_time": 1796313600,
+                  "end_time": 1796918400,
+                  "as_of": 1797610787,
+                  "data_available_from": 1796329801,
+                  "data_complete": false,
+                  "group_by": "day",
+                  "utc_offset": "+08:00",
+                  "currency": "CNY",
+                  "exchange_rate": 1,
+                  "quota_per_unit": 500000,
+                  "summary": {
+                    "net_cost": 62.5,
+                    "gross_cost": 64.1,
+                    "refunded_cost": 1.6,
+                    "net_quota": 31250000,
+                    "gross_quota": 32050000,
+                    "refunded_quota": 800000,
+                    "charge_count": 1995,
+                    "refund_count": 4,
+                    "error_count": 98,
+                    "prompt_tokens": 108489711,
+                    "completion_tokens": 1806658
+                  },
+                  "balance": {
+                    "token_unlimited": false,
+                    "token_remaining_quota": 5000000,
+                    "token_remaining_cost": 10
+                  },
+                  "breakdown": [
+                    {
+                      "date": "2026-12-01",
+                      "day_start": 1796313600,
+                      "net_cost": 8.2,
+                      "gross_cost": 8.2,
+                      "refunded_cost": 0,
+                      "net_quota": 4100000,
+                      "gross_quota": 4100000,
+                      "refunded_quota": 0,
+                      "charge_count": 266,
+                      "refund_count": 0,
+                      "error_count": 12,
+                      "prompt_tokens": 14211032,
+                      "completion_tokens": 240117
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "参数错误。error.code 为 invalid_time、invalid_time_range、time_range_too_long 或 invalid_parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "令牌缺失、无效或已禁用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "403": {
+            "description": "scope=account 但令牌未开启账户用量查询，error.code 为 account_scope_forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "429": {
+            "description": "超过每个令牌每分钟 60 次的查询限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "500": {
+            "description": "查询失败，error.code 为 usage_query_failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/usage/records": {
+      "get": {
+        "summary": "用量明细",
+        "deprecated": false,
+        "description": "按时间倒序列出当前令牌（或整个账号）在 [start_time, end_time) 内的扣费、退款、错误记录，使用游标分页。\n\nhas_more 为 true 时，把 next_cursor 原样作为 cursor 传入，其他参数保持不变即可取下一页。\n",
+        "operationId": "listUsageRecords",
+        "tags": [
+          "用量与账单"
+        ],
+        "parameters": [
+          {
+            "name": "start_time",
+            "in": "query",
+            "description": "开始时间（包含）。Unix 秒或 RFC 3339，如 `2026-12-01T00:00:00+08:00`（URL 中 `+` 写成 `%2B`）。不接受毫秒时间戳",
+            "required": true,
+            "example": "2026-12-01T00:00:00+08:00",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_time",
+            "in": "query",
+            "description": "结束时间（不包含），格式同 start_time。必须晚于 start_time，区间最长 92 天",
+            "required": true,
+            "example": "2026-12-08T00:00:00+08:00",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`token` 只查当前令牌；`account` 查账号下全部令牌，需要令牌开启「允许查询账户用量」，否则返回 403",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "token",
+                "account"
+              ],
+              "default": "token"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "按模型名精确过滤。可传多个值：逗号分隔（`model=a,b`）或重复传参（`model=a&model=b`），最多 50 个，命中任一即计入",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "maxItems": 50
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "按分组过滤，多值写法同 model",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxItems": 50
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "记录类型，逗号分隔多个，或传 `all` 表示全部。默认 `consume,refund`",
+            "required": false,
+            "example": "consume,refund",
+            "schema": {
+              "type": "string",
+              "default": "consume,refund"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "每页条数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "上一页返回的 next_cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageRecordsResponse"
+                },
+                "example": {
+                  "object": "list",
+                  "scope": "token",
+                  "start_time": 1796313600,
+                  "end_time": 1796918400,
+                  "as_of": 1797610787,
+                  "data_available_from": 1796329801,
+                  "data_complete": false,
+                  "currency": "CNY",
+                  "exchange_rate": 1,
+                  "quota_per_unit": 500000,
+                  "data": [
+                    {
+                      "created_at": 1796917000,
+                      "type": "consume",
+                      "model": "muse-video",
+                      "group": "default",
+                      "quota": 600000,
+                      "cost": 1.2,
+                      "prompt_tokens": 0,
+                      "completion_tokens": 0,
+                      "use_time": 3,
+                      "is_stream": false,
+                      "request_id": "202612171255325092502868268d9d63AStY6OE",
+                      "task_id": "task_abc123"
+                    }
+                  ],
+                  "has_more": true,
+                  "next_cursor": "MTc5NjkxNzAwMDoxMjM0NQ"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "400": {
+            "description": "参数错误。error.code 为 invalid_time、invalid_time_range、time_range_too_long 或 invalid_parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "401": {
+            "description": "令牌缺失、无效或已禁用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "403": {
+            "description": "scope=account 但令牌未开启账户用量查询，error.code 为 account_scope_forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "429": {
+            "description": "超过每个令牌每分钟 60 次的查询限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {}
+          },
+          "500": {
+            "description": "查询失败，error.code 为 usage_query_failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4594,6 +5046,502 @@
             "type": "integer"
           }
         }
+      },
+      "UsageMetrics": {
+        "type": "object",
+        "description": "一组用量的合计",
+        "properties": {
+          "net_cost": {
+            "type": "number",
+            "description": "净消费金额 = gross_cost - refunded_cost"
+          },
+          "gross_cost": {
+            "type": "number",
+            "description": "扣费金额"
+          },
+          "refunded_cost": {
+            "type": "number",
+            "description": "退款金额"
+          },
+          "net_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "净消费额度"
+          },
+          "gross_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "扣费额度"
+          },
+          "refunded_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "退款额度"
+          },
+          "charge_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "扣费次数"
+          },
+          "refund_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "退款次数"
+          },
+          "error_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "错误请求次数（不扣费）"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "输入 token 数"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "输出 token 数"
+          }
+        },
+        "required": [
+          "net_cost",
+          "gross_cost",
+          "refunded_cost",
+          "net_quota",
+          "gross_quota",
+          "refunded_quota",
+          "charge_count",
+          "refund_count",
+          "error_count",
+          "prompt_tokens",
+          "completion_tokens"
+        ]
+      },
+      "UsageBreakdownItem": {
+        "type": "object",
+        "description": "分组后的一行，字段同 UsageMetrics，另带分组键",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "模型名，group_by 含 model 时返回"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "本地日期，group_by 含 day 时返回"
+          },
+          "day_start": {
+            "type": "integer",
+            "format": "int64",
+            "description": "该日在 utc_offset 时区的 0 点，Unix 秒，group_by 含 day 时返回"
+          },
+          "net_cost": {
+            "type": "number",
+            "description": "净消费金额 = gross_cost - refunded_cost"
+          },
+          "gross_cost": {
+            "type": "number",
+            "description": "扣费金额"
+          },
+          "refunded_cost": {
+            "type": "number",
+            "description": "退款金额"
+          },
+          "net_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "净消费额度"
+          },
+          "gross_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "扣费额度"
+          },
+          "refunded_quota": {
+            "type": "integer",
+            "format": "int64",
+            "description": "退款额度"
+          },
+          "charge_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "扣费次数"
+          },
+          "refund_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "退款次数"
+          },
+          "error_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "错误请求次数（不扣费）"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "输入 token 数"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "输出 token 数"
+          }
+        },
+        "required": [
+          "net_cost",
+          "gross_cost",
+          "refunded_cost",
+          "net_quota",
+          "gross_quota",
+          "refunded_quota",
+          "charge_count",
+          "refund_count",
+          "error_count",
+          "prompt_tokens",
+          "completion_tokens"
+        ]
+      },
+      "UsageBalance": {
+        "type": "object",
+        "description": "当前余额",
+        "properties": {
+          "token_unlimited": {
+            "type": "boolean",
+            "description": "令牌是否不限额度"
+          },
+          "token_remaining_quota": {
+            "type": "integer",
+            "description": "令牌剩余额度，不限额度时不返回"
+          },
+          "token_remaining_cost": {
+            "type": "number",
+            "description": "令牌剩余金额，不限额度时不返回"
+          },
+          "user_remaining_quota": {
+            "type": "integer",
+            "description": "账户剩余额度，scope=account 或令牌允许查询账户余额时返回"
+          },
+          "user_remaining_cost": {
+            "type": "number",
+            "description": "账户剩余金额，返回条件同上"
+          }
+        },
+        "required": [
+          "token_unlimited"
+        ]
+      },
+      "UsageSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "usage.summary"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "token",
+              "account"
+            ]
+          },
+          "token_name": {
+            "type": "string",
+            "description": "令牌名称，scope=token 时返回"
+          },
+          "start_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "请求的开始时间，Unix 秒"
+          },
+          "end_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "请求的结束时间，Unix 秒"
+          },
+          "as_of": {
+            "type": "integer",
+            "format": "int64",
+            "description": "查询时刻，Unix 秒"
+          },
+          "data_available_from": {
+            "type": "integer",
+            "format": "int64",
+            "description": "最早保留的记录时间，Unix 秒；0 表示没有记录"
+          },
+          "data_complete": {
+            "type": "boolean",
+            "description": "请求区间是否完全被保留的记录覆盖"
+          },
+          "currency": {
+            "type": "string",
+            "description": "金额币种，如 CNY、USD"
+          },
+          "exchange_rate": {
+            "type": "number",
+            "description": "汇率"
+          },
+          "quota_per_unit": {
+            "type": "number",
+            "description": "每单位金额对应的额度"
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "none",
+              "model",
+              "day",
+              "model,day"
+            ]
+          },
+          "utc_offset": {
+            "type": "string",
+            "description": "按天分组使用的时区，group_by 含 day 时返回"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/UsageMetrics"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/UsageBalance"
+          },
+          "breakdown": {
+            "type": "array",
+            "description": "分组明细，按 day_start、model 升序；group_by=none 时为空数组",
+            "items": {
+              "$ref": "#/components/schemas/UsageBreakdownItem"
+            }
+          }
+        },
+        "required": [
+          "object",
+          "scope",
+          "start_time",
+          "end_time",
+          "as_of",
+          "data_available_from",
+          "data_complete",
+          "currency",
+          "exchange_rate",
+          "quota_per_unit",
+          "group_by",
+          "summary",
+          "balance",
+          "breakdown"
+        ]
+      },
+      "UsageRecord": {
+        "type": "object",
+        "properties": {
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "记录时间，Unix 秒"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "consume",
+              "refund",
+              "error"
+            ],
+            "description": "记录类型"
+          },
+          "model": {
+            "type": "string",
+            "description": "模型名"
+          },
+          "group": {
+            "type": "string",
+            "description": "分组"
+          },
+          "token_name": {
+            "type": "string",
+            "description": "令牌名称，scope=account 时返回"
+          },
+          "quota": {
+            "type": "integer",
+            "description": "额度；退款记录为退回的额度"
+          },
+          "cost": {
+            "type": "number",
+            "description": "金额"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "description": "输入 token 数"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "description": "输出 token 数"
+          },
+          "use_time": {
+            "type": "integer",
+            "description": "耗时，秒"
+          },
+          "is_stream": {
+            "type": "boolean",
+            "description": "是否流式请求"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "请求 ID"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "异步任务 ID，仅任务相关记录返回"
+          }
+        },
+        "required": [
+          "created_at",
+          "type",
+          "model",
+          "group",
+          "quota",
+          "cost",
+          "prompt_tokens",
+          "completion_tokens",
+          "use_time",
+          "is_stream"
+        ]
+      },
+      "UsageRecordsResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": [
+              "list"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "token",
+              "account"
+            ]
+          },
+          "start_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "请求的开始时间，Unix 秒"
+          },
+          "end_time": {
+            "type": "integer",
+            "format": "int64",
+            "description": "请求的结束时间，Unix 秒"
+          },
+          "as_of": {
+            "type": "integer",
+            "format": "int64",
+            "description": "查询时刻，Unix 秒"
+          },
+          "data_available_from": {
+            "type": "integer",
+            "format": "int64",
+            "description": "最早保留的记录时间，Unix 秒；0 表示没有记录"
+          },
+          "data_complete": {
+            "type": "boolean",
+            "description": "请求区间是否完全被保留的记录覆盖"
+          },
+          "currency": {
+            "type": "string",
+            "description": "金额币种，如 CNY、USD"
+          },
+          "exchange_rate": {
+            "type": "number",
+            "description": "汇率"
+          },
+          "quota_per_unit": {
+            "type": "number",
+            "description": "每单位金额对应的额度"
+          },
+          "data": {
+            "type": "array",
+            "description": "记录，按时间倒序",
+            "items": {
+              "$ref": "#/components/schemas/UsageRecord"
+            }
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "是否还有下一页"
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "下一页游标，has_more 为 true 时返回"
+          }
+        },
+        "required": [
+          "object",
+          "scope",
+          "start_time",
+          "end_time",
+          "as_of",
+          "data_available_from",
+          "data_complete",
+          "currency",
+          "exchange_rate",
+          "quota_per_unit",
+          "data",
+          "has_more"
+        ]
+      },
+      "TaskBilling": {
+        "type": "object",
+        "description": "异步任务当前的扣费",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "precharged",
+              "settled",
+              "refunded",
+              "refund_pending"
+            ],
+            "description": "precharged：任务进行中，金额为预扣；settled：任务成功，金额为最终扣费；refunded：任务失败且已退款；refund_pending：任务失败，退款尚未到账，系统会重试"
+          },
+          "cost": {
+            "type": "number",
+            "description": "金额 = quota ÷ quota_per_unit × exchange_rate"
+          },
+          "currency": {
+            "type": "string",
+            "description": "金额币种"
+          },
+          "quota": {
+            "type": "integer",
+            "description": "额度，准确值"
+          },
+          "quota_per_unit": {
+            "type": "number",
+            "description": "每单位金额对应的额度"
+          },
+          "exchange_rate": {
+            "type": "number",
+            "description": "汇率"
+          },
+          "funding_source": {
+            "type": "string",
+            "enum": [
+              "wallet",
+              "subscription"
+            ],
+            "description": "扣费来源：钱包或订阅"
+          }
+        },
+        "required": [
+          "status",
+          "cost",
+          "currency",
+          "quota",
+          "quota_per_unit",
+          "exchange_rate",
+          "funding_source"
+        ]
       }
     },
     "responses": {},
