@@ -768,6 +768,10 @@ export function ApiKeysMutateDrawer({
                               checked={field.value}
                               onCheckedChange={field.onChange}
                             />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
 
                     <FormField
                       control={form.control}
