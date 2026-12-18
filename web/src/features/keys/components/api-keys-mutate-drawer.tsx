@@ -768,6 +768,27 @@ export function ApiKeysMutateDrawer({
                               checked={field.value}
                               onCheckedChange={field.onChange}
                             />
+
+                    <FormField
+                      control={form.control}
+                      name='allow_account_usage_query'
+                      render={({ field }) => (
+                        <FormItem className={sideDrawerSwitchItemClassName()}>
+                          <div className='flex flex-col gap-0.5'>
+                            <FormLabel className='text-sm'>
+                              {t('Allow querying account usage')}
+                            </FormLabel>
+                            <FormDescription className='text-xs'>
+                              {t(
+                                "When enabled, this API key can query usage and billing records of all API keys in your account."
+                              )}
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
                           </FormControl>
                         </FormItem>
                       )}

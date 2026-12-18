@@ -32,6 +32,8 @@ type Token struct {
 	DeletedAt          gorm.DeletedAt `gorm:"index"`
 	// 允许用此令牌查询所属用户的额度；新建令牌默认开启，已有令牌升级后保持关闭
 	AllowUserQuotaQuery bool `json:"allow_user_quota_query"`
+	// 允许用此令牌通过 /v1/usage 查询整个账号（所有令牌）的用量；默认关闭
+	AllowAccountUsageQuery bool `json:"allow_account_usage_query"`
 }
 
 func (token *Token) GetAutoGroups() ([]string, error) {
@@ -316,7 +318,7 @@ func (token *Token) Update() (err error) {
 	}
 	return DB.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota",
 		"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
-		"allow_user_quota_query").Updates(token).Error
+		"allow_user_quota_query", "allow_account_usage_query").Updates(token).Error
 }
 
 func (token *Token) SelectUpdate() (err error) {

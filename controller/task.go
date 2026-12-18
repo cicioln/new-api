@@ -95,6 +95,7 @@ func GetTask(c *gin.Context) {
 		"fail_reason": failReason,
 		"created_at":  createdAt,
 		"finished_at": task.FinishTime,
+		"billing":     service.BuildTaskBilling(task),
 	})
 }
 

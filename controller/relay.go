@@ -813,7 +813,10 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint); exists {
 		if pinned, ok := pinnedValue.(pluginruntime.PinnedEndpoint); ok && pinned.Protocol == "openai_video" && pinned.Operation.Name == "create" {
 			diagnostics.present(outcome.Task, "openai_video_create")
-			c.JSON(http.StatusOK, outcome.Task.ToOpenAIVideo())
+			c.JSON(http.StatusOK, struct {
+				*dto.OpenAIVideo
+				Billing taskdto.TaskBilling `json:"billing"`
+			}{outcome.Task.ToOpenAIVideo(), service.BuildTaskBilling(outcome.Task)})
 			return
 		}
 	}
@@ -828,6 +831,7 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 		"status":     "queued",
 		"model":      outcome.RelayInfo.OriginModelName,
 		"created_at": createdAt,
+		"billing":    service.BuildTaskBilling(outcome.Task),
 	})
 }
 

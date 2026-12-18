@@ -47,6 +47,13 @@ const (
 	MsgRelayRetryGetChannelFailed        = "relay.retry_get_channel_failed"
 	MsgRelayRetryNoAvailableChannel      = "relay.retry_no_available_channel"
 	MsgRelayAccessTokenUnsupported       = "relay.access_token_unsupported"
+
+	MsgUsageInvalidTime           = "usage.invalid_time"
+	MsgUsageInvalidRange          = "usage.invalid_range"
+	MsgUsageRangeTooLong          = "usage.range_too_long"
+	MsgUsageInvalidParam          = "usage.invalid_param"
+	MsgUsageAccountScopeForbidden = "usage.account_scope_forbidden"
+	MsgUsageQueryFailed           = "usage.query_failed"
 )
 
 // Emails and the name of the token created at registration, in the

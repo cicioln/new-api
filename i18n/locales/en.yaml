@@ -38,6 +38,12 @@ relay.group_upstream_saturated: "The upstream of the current group is at capacit
 relay.retry_get_channel_failed: "Failed to get available channel for model {{.Model}} under group {{.Group}} (retry): {{.Error}}"
 relay.retry_no_available_channel: "No available channel for model {{.Model}} under group {{.Group}} (retry)"
 relay.access_token_unsupported: "Access tokens are not supported here"
+usage.invalid_time: "Invalid {{.Name}}: use a Unix timestamp in seconds or an RFC 3339 time"
+usage.invalid_range: "end_time must be later than start_time"
+usage.range_too_long: "The time range cannot exceed {{.Days}} days"
+usage.invalid_param: "Invalid value for {{.Name}}"
+usage.account_scope_forbidden: "This API key is not allowed to query account-wide usage"
+usage.query_failed: "Failed to query usage, please try again later"
 
 # Emails and the name of the token created at registration
 user.default_token_name: "{{.Username}}'s initial token"

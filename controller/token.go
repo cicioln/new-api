@@ -37,6 +37,8 @@ type tokenRequest struct {
 	AutoGroups tokenAutoGroupsInput `json:"auto_groups"`
 	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
 	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
+	// 账号级用量查询默认关闭：新建时未传即关闭，更新时未传则保留原值。
+	AllowAccountUsageQuery *bool `json:"allow_account_usage_query"`
 }
 
 type tokenResponse struct {
@@ -364,6 +366,7 @@ func AddToken(c *gin.Context) {
 		AutoGroups:         token.AutoGroups,
 	}
 	cleanToken.AllowUserQuotaQuery = request.AllowUserQuotaQuery == nil || *request.AllowUserQuotaQuery
+	cleanToken.AllowAccountUsageQuery = request.AllowAccountUsageQuery != nil && *request.AllowAccountUsageQuery
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
@@ -459,6 +462,9 @@ func UpdateToken(c *gin.Context) {
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
+		if request.AllowAccountUsageQuery != nil {
+			cleanToken.AllowAccountUsageQuery = *request.AllowAccountUsageQuery
+		}
 		cleanToken.Group = token.Group
 		cleanToken.CrossGroupRetry = token.CrossGroupRetry
 		if token.Group != "auto" {
@@ -493,6 +499,7 @@ func UpdateToken(c *gin.Context) {
 			{"allow_ips", (previous.AllowIps == nil) != (cleanToken.AllowIps == nil) ||
 				(previous.AllowIps != nil && cleanToken.AllowIps != nil && *previous.AllowIps != *cleanToken.AllowIps)},
 			{"allow_user_quota_query", previous.AllowUserQuotaQuery != cleanToken.AllowUserQuotaQuery},
+			{"allow_account_usage_query", previous.AllowAccountUsageQuery != cleanToken.AllowAccountUsageQuery},
 			{"group", previous.Group != cleanToken.Group},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},

@@ -268,3 +268,27 @@ func SearchRateLimit() func(c *gin.Context) {
 	}
 	return userRateLimitFactory(common.SearchRateLimitNum, common.SearchRateLimitDuration, "SR")
 }
+
+// TokenRateLimit limits requests per API token. It must run after a token
+// auth middleware that sets token_id.
+func TokenRateLimit(maxRequestNum int, duration int64, mark string) func(c *gin.Context) {
+	if !common.RedisEnabled {
+		// It's safe to call multi times.
+		inMemoryRateLimiter.Init(common.RateLimitKeyExpirationDuration)
+	}
+	return func(c *gin.Context) {
+		tokenID := c.GetInt("token_id")
+		if tokenID == 0 {
+			c.Status(http.StatusUnauthorized)
+			c.Abort()
+			return
+		}
+		if common.RedisEnabled {
+			userRedisRateLimiter(c, maxRequestNum, duration, fmt.Sprintf("%s:token:%s:%d", redisRateLimitNamespace, mark, tokenID))
+			return
+		}
+		if !inMemoryRateLimiter.Request(fmt.Sprintf("%s:token:%d", mark, tokenID), maxRequestNum, duration) {
+			writeRateLimited(c, duration)
+		}
+	}
+}
