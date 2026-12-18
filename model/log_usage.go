@@ -21,8 +21,8 @@ type UsageQuery struct {
 	TokenId int
 	Start   int64
 	End     int64
-	Model   string
-	Group   string
+	Models  []string
+	Groups  []string
 }
 
 // UsageAggregateRow is one bucket of AggregateUsage. Model is set when
@@ -73,11 +73,11 @@ func (q UsageQuery) apply(tx *gorm.DB) *gorm.DB {
 		tx = tx.Where("user_id = ?", q.UserId)
 	}
 	tx = tx.Where("created_at >= ? AND created_at < ?", q.Start, q.End)
-	if q.Model != "" {
-		tx = tx.Where("model_name = ?", q.Model)
+	if len(q.Models) > 0 {
+		tx = tx.Where("model_name IN ?", q.Models)
 	}
-	if q.Group != "" {
-		tx = tx.Where(logGroupCol+" = ?", q.Group)
+	if len(q.Groups) > 0 {
+		tx = tx.Where(logGroupCol+" IN ?", q.Groups)
 	}
 	return tx
 }

@@ -24,6 +24,7 @@ const (
 	usageDefaultUtcOffset   = 8 * 3600
 	usageRecordsDefaultSize = 50
 	usageRecordsMaxSize     = 100
+	usageMaxFilterValues    = 50
 )
 
 // usageRequest is the parsed common part of the /v1/usage requests.
@@ -117,13 +118,38 @@ func parseUsageRequest(c *gin.Context) (*usageRequest, bool) {
 		usageError(c, http.StatusBadRequest, "time_range_too_long", i18n.MsgUsageRangeTooLong, map[string]any{"Days": usageMaxRangeSeconds / 86400})
 		return nil, false
 	}
-	req.query.Model = strings.TrimSpace(c.Query("model"))
-	req.query.Group = strings.TrimSpace(c.Query("group"))
-	if len(req.query.Model) > 255 || len(req.query.Group) > 64 {
-		usageError(c, http.StatusBadRequest, "invalid_parameter", i18n.MsgUsageInvalidParam, map[string]any{"Name": "model/group"})
+	models, ok := usageFilterValues(c, "model", 255)
+	if !ok {
 		return nil, false
 	}
+	groups, ok := usageFilterValues(c, "group", 64)
+	if !ok {
+		return nil, false
+	}
+	req.query.Models, req.query.Groups = models, groups
 	return req, true
+}
+
+// usageFilterValues reads a multi-value filter given as a comma-separated
+// list, a repeated parameter, or both (model=a,b&model=c). Empty items are
+// skipped and duplicates removed. It writes the error response and returns
+// false when there are too many values or one is too long.
+func usageFilterValues(c *gin.Context, name string, maxLen int) ([]string, bool) {
+	var values []string
+	for _, param := range c.QueryArray(name) {
+		for value := range strings.SplitSeq(param, ",") {
+			value = strings.TrimSpace(value)
+			if value == "" || slices.Contains(values, value) {
+				continue
+			}
+			if len(value) > maxLen || len(values) == usageMaxFilterValues {
+				usageError(c, http.StatusBadRequest, "invalid_parameter", i18n.MsgUsageInvalidParam, map[string]any{"Name": name})
+				return nil, false
+			}
+			values = append(values, value)
+		}
+	}
+	return values, true
 }
 
 // usageDataRange reports the oldest retained log and whether the requested
